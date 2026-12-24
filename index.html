@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!-- For the Kobo's built-in browser, which is very old: ES5 only, no canvas, no modern CSS, nothing loaded from elsewhere. -->
+<html><head><meta charset="utf-8"><title>Motion dots</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html,body{margin:0;padding:0;background:#fff;color:#000}
+#page{position:relative;overflow:hidden;background:#fff}
+.text{font-family:Georgia,serif;position:absolute;left:0;top:0}
+.text p{margin:0;text-indent:1.2em}
+.dot{position:absolute;overflow:hidden;background:#000}
+.dot .text{color:#fff;background:#000}
+#bar{border-top:2px solid #000;width:100%;border-collapse:collapse;table-layout:fixed}
+#bar td{border:1px solid #000;text-align:center;font-family:sans-serif;cursor:pointer}
+</style></head><body>
+<div id="page"><div class="text" id="text">
+<p>The Mole had been working very hard all the morning, spring-cleaning his little home. First with brooms, then with dusters; then on ladders and steps and chairs, with a brush and a pail of whitewash; till he had dust in his throat and eyes, and splashes of whitewash all over his black fur, and an aching back and weary arms.</p>
+<p>Spring was moving in the air above and in the earth below and around him, penetrating even his dark and lowly little house with its spirit of divine discontent and longing. It was small wonder, then, that he suddenly flung down his brush on the floor, said &lsquo;Bother!&rsquo; and &lsquo;O blow!&rsquo; and also &lsquo;Hang spring-cleaning!&rsquo; and bolted out of the house without even waiting to put on his coat.</p>
+<p>Something up above was calling him imperiously, and he made for the steep little tunnel. So he scraped and scratched and scrabbled and scrooged, working busily with his little paws and muttering to himself, &lsquo;Up we go! Up we go!&rsquo; till at last, pop! his snout came out into the sunlight, and he found himself rolling in the warm grass of a great meadow.</p>
+</div></div>
+<table id="bar"><tr id="row"></tr></table>
+<script>
+(function () {
+  // seconds, left, forward: the same ride as simulatedride.lua
+  var RIDE = [[3,0,0],[4,0,0.8],[4,0,0],[3,0.9,0],[3,0,0],[3,-0.9,0],[3,0,0],[3,0.5,-0.5],[2,0,0.5],[4,0,0],[3,0,-1]];
+  var OPTIONS = [
+    { name: 'Ride', values: [true, false], labels: ['On', 'Off'], at: 0 },
+    { name: 'Dots', values: [false, true], labels: ['Solid', 'Inverted'], at: 0 },
+    { name: 'Margin', values: [45, 80, 125], labels: ['Narrow', 'Medium', 'Wide'], at: 1 },
+    { name: 'Size', values: [8, 12, 18], labels: ['Small', 'Medium', 'Large'], at: 1 },
+    { name: 'Speed', values: [1, 2, 4, 6], labels: ['1/s', '2/s', '4/s', '6/s'], at: 1 }
+  ];
+  var page = document.getElementById('page'), text = document.getElementById('text'), row = document.getElementById('row');
+  var dots = [], timer = null, phase, elapsed, left, forward, dx, dy, W, H, k;
+
+  function get(i) { return OPTIONS[i].values[OPTIONS[i].at]; }
+  function styleText(el) {
+    var m = get(2) * k;
+    el.style.width = Math.floor(W - 2 * m) + 'px';
+    el.style.padding = Math.floor(50 * k) + 'px ' + Math.floor(m) + 'px';
+    el.style.fontSize = Math.floor(44 * k) + 'px';
+    el.style.lineHeight = Math.floor(62 * k) + 'px';
+  }
+  function place() {
+    var r = Math.round(get(3) * k), strip = r * 6 + 2, top = H * 0.1, h = H * 0.78, i, d, x, y;
+    for (i = 0; i < 8; i++) {
+      d = dots[i];
+      x = Math.round((i < 4 ? 0 : W - strip) + strip / 2 + dx - r);
+      y = Math.round(top + (i % 4 + 0.5) * h / 4 + dy - r);
+      d.style.left = x + 'px';
+      d.style.top = y + 'px';
+      if (d.firstChild) { d.firstChild.style.left = -x + 'px'; d.firstChild.style.top = -y + 'px'; }
+    }
+  }
+  function tick() {
+    var dt = 1 / get(4), a, r = get(3) * k, step = Math.max(2, Math.floor(r / 2)), maxY = H * 0.78 / 8 - r - 2, x, y;
+    elapsed += dt;
+    while (elapsed >= RIDE[phase][0]) { elapsed -= RIDE[phase][0]; phase = (phase + 1) % RIDE.length; }
+    a = 1 - Math.exp(-dt / 0.5);
+    left += (RIDE[phase][1] - left) * a;
+    forward += (RIDE[phase][2] - forward) * a;
+    x = Math.round(left * r * 2 / step) * step;
+    y = Math.round(forward * (maxY - step) / step) * step;
+    if (x !== dx || y !== dy) { dx = x; dy = y; place(); }
+  }
+  function build() {
+    var i, d, t, size, cells;
+    if (timer) { clearInterval(timer); timer = null; }
+    phase = elapsed = left = forward = dx = dy = 0;
+    W = document.documentElement.clientWidth;
+    k = W / 1072;
+    cells = Math.floor(90 * k);
+    H = Math.max(Math.floor(W * 0.9), window.innerHeight - cells - 8);
+    page.style.height = H + 'px';
+    styleText(text);
+    for (i = 0; i < dots.length; i++) { page.removeChild(dots[i]); }
+    dots = [];
+    size = 2 * Math.round(get(3) * k);
+    for (i = 0; i < 8; i++) {
+      d = document.createElement('div');
+      d.className = 'dot';
+      d.style.width = d.style.height = size + 'px';
+      d.style.webkitBorderRadius = d.style.borderRadius = size / 2 + 'px';
+      if (get(1)) {
+        t = text.cloneNode(true);
+        t.removeAttribute('id');
+        d.appendChild(t);
+      }
+      page.appendChild(d);
+      dots.push(d);
+    }
+    place();
+    for (i = 0; i < OPTIONS.length; i++) {
+      row.cells[i].innerHTML = OPTIONS[i].name + '<br><b>' + OPTIONS[i].labels[OPTIONS[i].at] + '</b>';
+      row.cells[i].style.height = cells + 'px';
+      row.cells[i].style.fontSize = Math.floor(28 * k) + 'px';
+    }
+    if (get(0)) { timer = setInterval(tick, 1000 / get(4)); }
+  }
+  function addCell(o) {
+    var c = row.insertCell(-1);
+    c.onclick = function () { o.at = (o.at + 1) % o.values.length; build(); };
+  }
+  for (var i = 0; i < OPTIONS.length; i++) { addCell(OPTIONS[i]); }
+  window.onresize = function () { if (document.documentElement.clientWidth !== W) { build(); } };
+  build();
+}());
+</script></body></html>
